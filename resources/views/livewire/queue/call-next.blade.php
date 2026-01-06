@@ -1,42 +1,41 @@
-<div wire:poll.2s>
-<div class="space-y-6">
+<div class="space-y-6 max-w-md mx-auto">
 
-    @foreach ($services as $service)
-        <button
-            wire:click="callNext({{ $service->id }})"
-            class="bg-green-600 text-white w-auto h-[100px] px-4 py-2 rounded items-center justify-center"
-        >
-            <span class="flex">Call Next – {{ $service->name }}</span>
-            @if(isset($nextNumbers[$service->id]) && $nextNumbers[$service->id])
-                <span class="text-sm font-bold mt-2">
-                    Next: {{ $nextNumbers[$service->id] }}
-                </span>
-            @else
-                <span class="text-sm mt-2 text-gray-300">No Waiting</span>
-            @endif
-        </button>
-    @endforeach
+    <!-- Call Next Button (NO POLL HERE) -->
+    <button
+        wire:click="callNext"
+        class="bg-blue-600 text-white w-full py-4 rounded text-xl cursor-pointer disabled:bg-gray-400 disabled:cursor-not-allowed"
+        @if(!$nextNumber) disabled @endif
+    >
+        @if($nextNumber)
+            Call Next – {{ $nextNumber }}
+        @else
+            No Waiting
+        @endif
+    </button>
 
-    <div class="mt-6 space-y-2">
-        @foreach ($serving as $ticket)
-            <div class="border p-3 flex justify-between items-center">
-                <span
-                    wire:click="complete({{ $ticket->id }})"
-                    class="cursor-pointer hover:text-green-600 font-bold"
-                    title="Click to mark as done"
-                >
-                    {{ $ticket->queue_number }}
-                </span>
+    <!-- Poll only the serving list -->
+    <div wire:poll.2s="loadServing" class="mt-6 space-y-2">
+        @forelse ($serving as $ticket)
+            <div wire:key="serving-{{ $ticket->id }}" class="border-2 border-blue-600 bg-blue-50 p-4 rounded">
+                <div class="text-lg font-bold text-blue-700">
+                    Now Serving: {{ $ticket->queue_number }}
+                </div>
+                <div class="text-sm text-gray-600 mb-2">
+                    Window {{ $ticket->window_number }}
+                </div>
 
                 <button
                     wire:click="complete({{ $ticket->id }})"
-                    class="text-sm bg-blue-500 text-white px-2 rounded"
+                    class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
                 >
                     Mark as Done
                 </button>
             </div>
-        @endforeach
+        @empty
+            <div class="text-gray-500 text-center py-4">
+                No tickets currently being served
+            </div>
+        @endforelse
     </div>
 
-</div>
 </div>

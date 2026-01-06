@@ -13,16 +13,25 @@ return new class extends Migration
     {
         Schema::create('queue_tickets', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('service_id')->constrained();
-            $table->string('queue_number'); // A001
+
+            // Student/request info
+            $table->string('student_name');
+            $table->string('student_id');
+            $table->date('date_graduated')->nullable();
+            $table->string('purpose'); // TOR, Honorable Dismissal, etc.
+
+            // Queue info
+            $table->string('queue_number'); // Q001
             $table->integer('sequence_number');
             $table->enum('status', ['waiting', 'serving', 'completed', 'skipped'])
                 ->default('waiting');
+            $table->integer('window_number')->nullable();
+
             $table->timestamp('called_at')->nullable();
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
 
-            $table->index(['service_id', 'sequence_number']);
+            $table->index(['sequence_number']);
         });
     }
 

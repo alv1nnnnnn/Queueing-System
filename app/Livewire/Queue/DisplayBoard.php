@@ -9,8 +9,15 @@ class DisplayBoard extends Component
 {
     public function render()
     {
+        $windows = [1, 2, 3];
+
+        $serving = QueueTicket::where('status', 'serving')
+            ->get()
+            ->keyBy('window_number');
+
         return view('livewire.queue.display-board', [
-            'tickets' => QueueTicket::where('status', 'serving')->get(),
+            'windows' => $windows,
+            'serving' => $serving,
         ]);
     }
 }

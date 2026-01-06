@@ -2,17 +2,21 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class QueueTicket extends Model
 {
+    use HasFactory;
+
     protected $fillable = [
-        'service_id',
-        'queue_number',
+        'student_name',
+        'student_id',
+        'date_graduated',
+        'purpose',
         'sequence_number',
-        'status',
-        'called_at',
-        'completed_at',
+        'queue_number',
+        'window_number',
     ];
 
     public function service()

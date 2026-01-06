@@ -3,12 +3,14 @@
 namespace App\Livewire\Queue;
 
 use App\Models\QueueTicket;
-use App\Models\Service;
 use Livewire\Component;
 
 class CallNext extends Component
 {
-    public $serving;
+    public $windows = [1, 2, 3];
+    public $serving = [];
+    public $nextNumber = null;
+    public $currentTicket = null;
 
     public function mount()
     {
@@ -17,58 +19,84 @@ class CallNext extends Component
 
     public function loadServing()
     {
-        $this->serving = QueueTicket::where('status', 'serving')->get();
+        // Load all currently serving tickets
+        $this->serving = QueueTicket::where('status', 'serving')
+            ->orderBy('called_at', 'desc')
+            ->get();
+        
+        // Set the most recent one as currentTicket
+        $this->currentTicket = $this->serving->first();
+        
+        // Get next waiting ticket
+        $nextTicket = QueueTicket::where('status', 'waiting')
+            ->orderBy('sequence_number')
+            ->first();
+        
+        $this->nextNumber = $nextTicket?->queue_number;
     }
 
-    public function callNext($serviceId)
+    public function callNext()
     {
-        $ticket = QueueTicket::where('service_id', $serviceId)
-            ->where('status', 'waiting')
+        $ticket = QueueTicket::where('status', 'waiting')
             ->orderBy('sequence_number')
             ->first();
 
-        if ($ticket) {
-            $ticket->update([
-                'status' => 'serving',
-                'called_at' => now(),
-            ]);
-
-            $this->loadServing(); // Update serving tickets immediately
+        if (!$ticket) {
+            $this->dispatch('alert', ['message' => 'No waiting tickets']);
+            return;
         }
+
+        $occupiedWindows = QueueTicket::where('status', 'serving')
+            ->pluck('window_number')
+            ->toArray();
+
+        $availableWindow = collect($this->windows)
+            ->first(fn ($w) => !in_array($w, $occupiedWindows));
+
+        if (!$availableWindow) {
+            $this->dispatch('alert', ['message' => 'All windows are occupied']);
+            return;
+        }
+
+        // Update the ticket
+        $ticket->status = 'serving';
+        $ticket->called_at = now();
+        $ticket->window_number = $availableWindow;
+        $ticket->save();
+
+        // Force refresh
+        $this->loadServing();
+        
+        // Dispatch browser event for display updates
+        $this->dispatch('ticket-called', [
+            'ticket' => $ticket->queue_number,
+            'window' => $availableWindow
+        ]);
     }
 
     public function complete($ticketId)
     {
         $ticket = QueueTicket::find($ticketId);
-
-        if ($ticket) {
-            $ticket->update([
-                'status' => 'completed',
-                'completed_at' => now(),
-            ]);
-
-            $this->serving = $this->serving->filter(fn ($t) => $t->id !== $ticketId);
+        
+        if (!$ticket) {
+            $this->dispatch('alert', ['message' => 'Ticket not found']);
+            return;
         }
+
+        // Update the ticket
+        $ticket->status = 'completed';
+        $ticket->completed_at = now();
+        $ticket->window_number = null;
+        $ticket->save();
+
+        // Force refresh
+        $this->loadServing();
+        
+        $this->dispatch('alert', ['message' => 'Ticket completed']);
     }
 
     public function render()
     {
-        $services = Service::all();
-
-        // Calculate nextNumbers dynamically for each render
-        $nextNumbers = $services->mapWithKeys(function ($service) {
-            $ticket = QueueTicket::where('service_id', $service->id)
-                ->where('status', 'waiting')
-                ->orderBy('sequence_number')
-                ->first();
-
-            return [$service->id => $ticket ? $ticket->queue_number : null];
-        })->toArray();
-
-        return view('livewire.queue.call-next', [
-            'services' => $services,
-            'serving' => $this->serving,
-            'nextNumbers' => $nextNumbers,
-        ]);
+        return view('livewire.queue.call-next');
     }
 }

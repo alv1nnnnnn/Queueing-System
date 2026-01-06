@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('services', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('code', 1); // A, B, C
+            $table->string('code', 255); // A, B, C
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

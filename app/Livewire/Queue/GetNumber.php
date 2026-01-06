@@ -8,44 +8,46 @@ use Livewire\Component;
 
 class GetNumber extends Component
 {
-    public $serviceId;
+    public $student_name;
+    public $student_id;
+    public $date_graduated;
+    public $purpose;
 
     public $ticket;
 
-    // Optional: reset ticket when service changes
-    public function updatedServiceId()
-    {
-        $this->ticket = null;
-    }
+    protected $rules = [
+        'student_name'   => 'required|string|max:255',
+        'student_id'     => 'required|string|max:50',
+        'date_graduated' => 'nullable|date',
+        'purpose'        => 'required|string|max:255',
+    ];
 
     public function generate()
     {
-        if (! $this->serviceId) {
-            return;
-        }
+        $this->validate();
 
-        $service = Service::findOrFail($this->serviceId);
-
-        $last = QueueTicket::where('service_id', $service->id)
-            ->whereDate('created_at', today())
+        $last = QueueTicket::whereDate('created_at', today())
             ->max('sequence_number');
 
         $sequence = ($last ?? 0) + 1;
 
         $this->ticket = QueueTicket::create([
-            'service_id' => $service->id,
+            'student_name'    => $this->student_name,
+            'student_id'      => $this->student_id,
+            'date_graduated'  => $this->date_graduated,
+            'purpose'         => $this->purpose,
             'sequence_number' => $sequence,
-            'queue_number' => $service->code.str_pad($sequence, 3, '0', STR_PAD_LEFT),
+            'queue_number'    => 'Q' . str_pad($sequence, 3, '0', STR_PAD_LEFT),
         ]);
 
-        // ✅ IMPORTANT
+        // reset form
+        $this->reset(['student_name', 'student_id', 'date_graduated', 'purpose']);
+
         $this->dispatch('ticket-generated', queueNumber: $this->ticket->queue_number);
     }
 
     public function render()
     {
-        return view('livewire.queue.get-number', [
-            'services' => Service::where('is_active', true)->get(),
-        ]);
+        return view('livewire.queue.get-number');
     }
 }
